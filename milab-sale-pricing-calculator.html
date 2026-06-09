@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>miLab — Sale Model Pricing Calculator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f4f6f9; color: #1a1a2e; min-height: 100vh; padding: 2rem 1rem; }
+  .container { max-width: 900px; margin: 0 auto; }
+  header { background: #1A3A5C; color: white; border-radius: 12px; padding: 1.5rem 2rem; margin-bottom: 1.5rem; }
+  header h1 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+  header p { font-size: 13px; opacity: 0.65; }
+  .model-badge { display: inline-block; background: #15803d; color: white; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 5px; margin-bottom: 6px; letter-spacing: 0.04em; }
+  .card { background: white; border-radius: 12px; border: 1px solid #e2e8f0; padding: 1.5rem; margin-bottom: 1.25rem; }
+  .section-title { font-size: 11px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 1rem; }
+  .slider-row { display: flex; align-items: center; gap: 12px; margin-bottom: 0.75rem; }
+  .slider-label { font-size: 13px; color: #475569; min-width: 220px; }
+  .slider-val { font-size: 13px; font-weight: 600; color: #1A3A5C; min-width: 100px; text-align: right; }
+  input[type=range] { flex: 1; accent-color: #1A3A5C; height: 4px; cursor: pointer; }
+  .exact-row { display: flex; align-items: center; gap: 12px; margin-bottom: 0.75rem; }
+  .exact-row label { font-size: 13px; color: #475569; min-width: 220px; }
+  .exact-row input[type=number] { width: 120px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; color: #1A3A5C; }
+  .exact-row span { font-size: 12px; color: #94a3b8; }
+  .divider { border: none; border-top: 1px solid #e2e8f0; margin: 0.75rem 0 1rem; }
+
+  /* Tier cards */
+  .tier-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-bottom: 1rem; }
+  .tier-card { border: 2px solid #e2e8f0; border-radius: 12px; padding: 1rem 1.1rem; cursor: pointer; transition: all 0.15s; background: white; }
+  .tier-card:hover { border-color: #93b4cf; }
+  .tier-card.active { border-color: #1A3A5C; background: #EAF3FB; }
+  .tier-card-label { font-size: 11px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; margin-bottom: 5px; color: #94a3b8; }
+  .tier-card.active .tier-card-label { color: #1A3A5C; }
+  .tier-badge { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-bottom: 8px; }
+  .tb1 { background: #fef9c3; color: #854d0e; }
+  .tb2 { background: #dbeafe; color: #1e40af; }
+  .tb3 { background: #dcfce7; color: #166534; }
+  .tier-row { font-size: 12px; color: #475569; margin-bottom: 3px; display: flex; justify-content: space-between; }
+  .tier-row span { font-weight: 600; color: #1e293b; }
+  .tier-baseline { font-size: 11px; color: #64748b; margin-top: 8px; padding-top: 8px; border-top: 1px solid #e2e8f0; line-height: 1.6; }
+  .tier-baseline strong { color: #15803d; }
+
+  /* Required qty result box */
+  .qty-box { border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; border: 1.5px solid; }
+  .qty-box.good   { background: #f0fdf4; border-color: #86efac; }
+  .qty-box.warn   { background: #fffbeb; border-color: #fcd34d; }
+  .qty-box.danger { background: #fef2f2; border-color: #fca5a5; }
+  .qty-box-main { text-align: center; min-width: 130px; }
+  .qty-box-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 3px; }
+  .qty-box-val { font-size: 30px; font-weight: 800; }
+  .qty-box.good   .qty-box-val { color: #15803d; }
+  .qty-box.warn   .qty-box-val { color: #b45309; }
+  .qty-box.danger .qty-box-val { color: #dc2626; }
+  .qty-box-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+  .qty-sep { width: 1px; height: 52px; }
+  .qty-box.good   .qty-sep { background: #86efac; }
+  .qty-box.warn   .qty-sep { background: #fcd34d; }
+  .qty-box.danger .qty-sep { background: #fca5a5; }
+  .qty-box-desc { font-size: 12.5px; color: #475569; flex: 1; min-width: 180px; line-height: 1.9; }
+  .qty-box-desc strong { color: #1A3A5C; }
+
+  /* Metrics */
+  .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 1.25rem; }
+  .metric { border-radius: 10px; padding: 1rem; border: 1px solid #e2e8f0; background: #f8fafc; }
+  .metric-label { font-size: 11px; color: #64748b; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric-value { font-size: 24px; font-weight: 700; color: #1A3A5C; }
+  .metric-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+  .metric.good { background: #f0fdf4; border-color: #bbf7d0; }
+  .metric.good .metric-value { color: #15803d; }
+  .metric.good .metric-label { color: #16a34a; }
+  .metric.danger { background: #fef2f2; border-color: #fecaca; }
+  .metric.danger .metric-value { color: #dc2626; }
+  .metric.danger .metric-label { color: #ef4444; }
+  .metric.warn { background: #fffbeb; border-color: #fde68a; }
+  .metric.warn .metric-value { color: #b45309; }
+  .metric.warn .metric-label { color: #d97706; }
+  .metric.info { background: #EAF3FB; border-color: #bfdbfe; }
+  .metric.info .metric-value { color: #1A3A5C; }
+
+  /* Rec / chart / note */
+  .rec-box { border-radius: 10px; padding: 0.85rem 1rem; font-size: 13px; margin-bottom: 1.25rem; line-height: 1.7; }
+  .rec-box.good   { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+  .rec-box.warn   { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+  .rec-box.danger { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+  .chart-wrap { position: relative; width: 100%; height: 320px; }
+  .legend { display: flex; gap: 16px; margin-top: 8px; font-size: 12px; color: #64748b; flex-wrap: wrap; }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .note-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; font-size: 12px; color: #475569; line-height: 1.8; }
+  .note-box strong { color: #1A3A5C; }
+  footer { text-align: center; font-size: 12px; color: #94a3b8; margin-top: 2rem; }
+
+  /* Standard vs Custom comparison table */
+  .cmp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .cmp-table th { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 8px 10px; border-bottom: 2px solid #e2e8f0; text-align: right; color: #64748b; }
+  .cmp-table th:first-child { text-align: left; }
+  .cmp-table td { padding: 9px 10px; border-bottom: 1px solid #f1f5f9; text-align: right; color: #1e293b; }
+  .cmp-table td:first-child { text-align: left; font-size: 12px; color: #64748b; font-weight: 500; padding-left: 4px; }
+  .cmp-table tr:last-child td { border-bottom: none; }
+  .col-std  { background: #f8fafc; }
+  .col-cust { background: #EAF3FB; }
+  .head-std  { background: #f1f5f9 !important; color: #475569 !important; }
+  .head-cust { background: #1A3A5C !important; color: white !important; }
+  .head-diff { background: #f8fafc !important; color: #64748b !important; }
+  .diff-pos { color: #15803d; font-weight: 700; }
+  .diff-neg { color: #dc2626; font-weight: 700; }
+  .diff-neu { color: #94a3b8; }
+  .cmp-section td { background: #f8fafc; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; padding: 6px 10px 4px; }
+  .cmp-total td { background: #f0fdf4 !important; font-weight: 700; border-top: 2px solid #bbf7d0 !important; }
+  .cmp-bar-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid #e2e8f0; }
+  .cmp-bar-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 10px; }
+  .bar-group { margin-bottom: 10px; }
+  .bar-name { font-size: 12px; color: #475569; margin-bottom: 3px; display: flex; justify-content: space-between; }
+  .bar-name strong { color: #1e293b; font-weight: 600; }
+  .bar-track { background: #f1f5f9; border-radius: 4px; height: 9px; overflow: hidden; }
+  .bar-fill { height: 9px; border-radius: 4px; transition: width 0.5s ease; min-width: 2px; }
+  .bar-std  { background: #94a3b8; }
+  .bar-cust { background: #1A3A5C; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <span class="model-badge">SALE MODEL</span>
+    <h1>miLab Hematology Solution — Sale Pricing Calculator</h1>
+    <p>Noul Inc. · Internal Use Only · BCM + MAL cartridges · Device SOLD to client · Contract: <strong style="opacity:1;font-weight:700">12 months (fixed)</strong></p>
+  </header>
+
+  <!-- Step 1: Tier -->
+  <div class="card">
+    <div class="section-title">Step 1 — Select tier &nbsp;·&nbsp; sets the profit baseline (device + 200 cartridges/yr at standard prices)</div>
+    <div class="tier-grid" id="tier-grid"></div>
+    <div style="font-size:12px;color:#94a3b8;">
+      Baseline profit = standard device margin + standard cartridge margin × 200 units. Adjust prices below — required quantity updates automatically to match this baseline.
+    </div>
+  </div>
+
+  <!-- Step 2: Prices -->
+  <div class="card">
+    <div class="section-title">Step 2 — Adjust selling prices &nbsp;<span style="font-size:11px;background:#e0e7ef;color:#1A3A5C;padding:2px 8px;border-radius:4px;font-weight:700;letter-spacing:0.03em;">CONTRACT = 12 MONTHS</span></div>
+    <div class="slider-row">
+      <span class="slider-label">Cartridge selling price ($ / unit)</span>
+      <input type="range" min="2" max="25" step="0.25" value="5.00" id="price">
+      <span class="slider-val" id="price-out">$5.00</span>
+    </div>
+    <div class="slider-row">
+      <span class="slider-label">Device selling price ($)</span>
+      <input type="range" min="7000" max="22000" step="500" value="22000" id="dev-price">
+      <span class="slider-val" id="dev-price-out">$22,000</span>
+    </div>
+    <hr class="divider">
+    <div class="exact-row">
+      <label>Cartridge COGS ($ / unit)</label>
+      <input type="number" id="cogs" value="2.18" min="0.01" step="0.01">
+      <span>type exact value</span>
+    </div>
+    <div class="exact-row">
+      <label>ACH device COGS — MAL/BCM ($)</label>
+      <input type="number" id="dev-cogs" value="6830" min="0" step="1">
+      <span>manufacturing cost per unit</span>
+    </div>
+  </div>
+
+  <!-- Auto qty result -->
+  <div class="qty-box good" id="qty-box">
+    <div class="qty-box-main">
+      <div class="qty-box-label">Required Qty / year</div>
+      <div class="qty-box-val" id="qty-val">—</div>
+      <div class="qty-box-sub" id="qty-sub">cartridges to match baseline</div>
+    </div>
+    <div class="qty-sep"></div>
+    <div class="qty-box-desc" id="qty-desc"></div>
+  </div>
+
+  <!-- Metrics -->
+  <div class="metrics-grid" id="metrics"></div>
+
+  <!-- Standard vs Custom comparison -->
+  <div class="card">
+    <div class="section-title">Standard vs Custom — Revenue &amp; Margin comparison</div>
+    <div id="cmp-table"></div>
+  </div>
+
+  <div class="rec-box good" id="rec"></div>
+
+  <!-- 5-Year Chart -->
+  <div class="card">
+    <div class="section-title">5-Year Cumulative Profit — Standard vs Adjusted (same qty)</div>
+    <div class="chart-wrap">
+      <canvas id="chart"></canvas>
+    </div>
+    <div class="legend">
+      <span><span class="legend-dot" style="background:#1A3A5C"></span>Standard price (tier default device &amp; cart price, same qty)</span>
+      <span><span class="legend-dot" style="background:#1D9E75"></span>Adjusted price (current device &amp; cart price, same qty)</span>
+    </div>
+  </div>
+
+  <div class="note-box">
+    <strong>📐 Auto-quantity logic:</strong> Each tier defines a <em>profit baseline</em> = (standard device margin) + (standard cartridge margin × 200 units/yr). When you change the Device or Cartridge price, the required quantity is solved as:<br>
+    <code style="background:#e2e8f0;padding:2px 6px;border-radius:4px;font-size:11px;">Required Qty = (Baseline Profit − Device Margin) ÷ Cartridge Margin per Unit</code><br>
+    If the cartridge price ≤ COGS, quantity will show <strong>N/A</strong>. If device margin alone exceeds the baseline, required qty = 0.<br><br>
+    <strong>💰 Sale model:</strong> Device is sold outright (day 1 revenue). Ongoing profit from cartridges over 12 months. Contract is fixed at <strong>12 months</strong>.
+  </div>
+
+  <footer>Noul Inc. Internal Use Only &nbsp;·&nbsp; miLab Hematology Solution (BCM + MAL) &nbsp;·&nbsp; Sale Model &nbsp;·&nbsp; May 2026</footer>
+</div>
+
+<script>
+// ── Tier definitions ──────────────────────────────────────────
+const TIERS = [
+  { id:1, name:'Tier 1', devPrice:22000, cartPrice:5.00, stdQty:200, badge:'PREMIUM',  badgeClass:'tb1' },
+  { id:2, name:'Tier 2', devPrice:18000, cartPrice:4.00, stdQty:200, badge:'STANDARD', badgeClass:'tb2' },
+  { id:3, name:'Tier 3', devPrice:15000, cartPrice:3.50, stdQty:200, badge:'VALUE',    badgeClass:'tb3' },
+];
+
+let activeTier = 1;
+let chartInstance = null;
+
+// ── Helpers ───────────────────────────────────────────────────
+function fmt(n, dec=0) {
+  if (n===null||n===undefined||isNaN(n)) return '-';
+  const s = n<0?'-':'';
+  return s+'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec});
+}
+function pct(n) { return isFinite(n)?(n*100).toFixed(1)+'%':'-'; }
+
+function getValues() {
+  return {
+    price:    +document.getElementById('price').value,
+    devPrice: +document.getElementById('dev-price').value,
+    cogs:     +document.getElementById('cogs').value,
+    devCogs:  +document.getElementById('dev-cogs').value,
+  };
+}
+
+// ── Baseline profit for a tier ────────────────────────────────
+function tierBaseline(tier, cogs, devCogs) {
+  return (tier.devPrice - devCogs) + (tier.cartPrice - cogs) * tier.stdQty;
+}
+
+// ── Required qty to hit baseline ──────────────────────────────
+function calcReqQty(tier, price, devPrice, cogs, devCogs) {
+  const baseline  = tierBaseline(tier, cogs, devCogs);
+  const devMargin = devPrice - devCogs;
+  const cmu       = price - cogs;
+  if (cmu <= 0) return Infinity;
+  return (baseline - devMargin) / cmu;
+}
+
+// ── Build tier cards ──────────────────────────────────────────
+function buildTierGrid() {
+  const {cogs, devCogs} = getValues();
+  const grid = document.getElementById('tier-grid');
+  grid.innerHTML = '';
+  TIERS.forEach(t => {
+    const base     = tierBaseline(t, cogs, devCogs);
+    const totalRev = t.devPrice + t.cartPrice * t.stdQty;
+    const blended  = totalRev > 0 ? base / totalRev : 0;
+    const card     = document.createElement('div');
+    card.className = 'tier-card'+(t.id===activeTier?' active':'');
+    card.innerHTML = `
+      <div class="tier-card-label">${t.name}</div>
+      <span class="tier-badge ${t.badgeClass}">${t.badge}</span>
+      <div class="tier-row">Device price <span>${fmt(t.devPrice)}</span></div>
+      <div class="tier-row">Cart. price <span>${fmt(t.cartPrice,2)}/unit</span></div>
+      <div class="tier-row">Std. quantity <span>${t.stdQty.toLocaleString()} /yr</span></div>
+      <div class="tier-baseline">
+        Baseline profit: <strong>${fmt(Math.round(base))}</strong><br>
+        Blended margin: ${pct(blended)}
+      </div>`;
+    card.onclick = () => {
+      activeTier = t.id;
+      document.getElementById('price').value                   = t.cartPrice;
+      document.getElementById('dev-price').value               = t.devPrice;
+      document.getElementById('price-out').textContent         = '$'+t.cartPrice.toFixed(2);
+      document.getElementById('dev-price-out').textContent     = '$'+t.devPrice.toLocaleString('en-US');
+      buildTierGrid();
+      update();
+    };
+    grid.appendChild(card);
+  });
+}
+
+// ── Main update ───────────────────────────────────────────────
+function update() {
+  const {price, devPrice, cogs, devCogs} = getValues();
+  const tier     = TIERS.find(t => t.id===activeTier);
+  const baseline = tierBaseline(tier, cogs, devCogs);
+
+  const rawReq = calcReqQty(tier, price, devPrice, cogs, devCogs);
+  const isInf  = !isFinite(rawReq);
+  const isNeg  = rawReq < 0;
+  const reqQty = isInf ? null : (isNeg ? 0 : Math.round(rawReq / 100) * 100);
+  const useQty = reqQty ?? 0;
+
+  const devMargin   = devPrice - devCogs;
+  const cmu         = price - cogs;
+  const cartProfit  = cmu * useQty;
+  const totalProfit = devMargin + cartProfit;
+  const totalRev    = devPrice + price * useQty;
+  const totalMargP  = totalRev > 0 ? totalProfit / totalRev : 0;
+  const cartMargP   = price > 0 ? cmu / price : 0;
+  const devMargP    = devPrice > 0 ? devMargin / devPrice : 0;
+
+  // ── Qty result box ──
+  const box    = document.getElementById('qty-box');
+  const valEl  = document.getElementById('qty-val');
+  const subEl  = document.getElementById('qty-sub');
+  const descEl = document.getElementById('qty-desc');
+  let cls = 'good';
+
+  if (isInf) {
+    cls = 'danger';
+    valEl.textContent = 'N/A';
+    subEl.textContent = 'cartridge price ≤ COGS';
+    descEl.innerHTML  = `<strong>⛔ Cartridge margin is zero or negative.</strong><br>Raise cartridge price above COGS (${fmt(cogs,2)}) to enable the calculation.<br>Device margin: ${fmt(devMargin)}`;
+  } else if (isNeg) {
+    cls = 'good';
+    valEl.textContent = '0';
+    subEl.textContent = 'device margin alone exceeds baseline';
+    descEl.innerHTML  = `<strong>✅ Device margin (${fmt(devMargin)}) already exceeds the ${tier.name} baseline (${fmt(Math.round(baseline))}).</strong><br>Zero cartridge sales needed to hit the profit target. Cartridges are pure upside (${fmt(cmu,2)}/unit).`;
+  } else {
+    const diff = reqQty - tier.stdQty;
+    let diffHtml = '';
+    if (diff > 0)      { cls='warn'; diffHtml = `<strong style="color:#b45309">+${diff.toLocaleString()} more</strong> than tier standard (${tier.stdQty.toLocaleString()} units)`; }
+    else if (diff < 0) { diffHtml = `<strong style="color:#15803d">${Math.abs(diff).toLocaleString()} fewer</strong> than tier standard (${tier.stdQty.toLocaleString()} units)`; }
+    else               { diffHtml = `<strong style="color:#15803d">exactly the tier standard</strong> (${tier.stdQty.toLocaleString()} units)`; }
+    if (reqQty > tier.stdQty * 3) cls = 'danger';
+    valEl.textContent = reqQty.toLocaleString('en-US');
+    subEl.textContent = 'cartridges / year';
+    descEl.innerHTML  = `Tier baseline: <strong>${fmt(Math.round(baseline))}</strong> &nbsp;·&nbsp; Device margin: <strong>${fmt(devMargin)}</strong> &nbsp;·&nbsp; Cart. margin/unit: <strong>${fmt(cmu,2)}</strong><br>
+      Quantity needed is ${diffHtml} to achieve the same profit.`;
+  }
+  box.className = 'qty-box ' + cls;
+
+  // ── Metrics ──
+  const mEl = document.getElementById('metrics');
+  const cC  = cartMargP<0?'danger':cartMargP<0.3?'warn':'good';
+  const dC  = devMargP<0?'danger':devMargP<0.2?'warn':'good';
+  const tC  = totalMargP<0?'danger':totalMargP<0.3?'warn':'good';
+  mEl.innerHTML = `
+    <div class="metric ${cC}">
+      <div class="metric-label">Cartridge margin/unit</div>
+      <div class="metric-value">${fmt(cmu,2)}</div>
+      <div class="metric-sub">${pct(cartMargP)} margin</div>
+    </div>
+    <div class="metric ${dC}">
+      <div class="metric-label">Device margin</div>
+      <div class="metric-value">${fmt(devMargin)}</div>
+      <div class="metric-sub">${pct(devMargP)} on device</div>
+    </div>
+    <div class="metric info">
+      <div class="metric-label">Annual cart. profit</div>
+      <div class="metric-value">${fmt(cartProfit)}</div>
+      <div class="metric-sub">${useQty.toLocaleString()} units × ${fmt(cmu,2)}</div>
+    </div>
+    <div class="metric ${tC}">
+      <div class="metric-label">Total contract profit</div>
+      <div class="metric-value">${fmt(totalProfit)}</div>
+      <div class="metric-sub">${pct(totalMargP)} blended margin</div>
+    </div>`;
+
+  renderComparison(tier, price, devPrice, cogs, devCogs, useQty);
+  renderRec(cartMargP, devMargP, totalMargP, cmu, useQty, tier, reqQty, isInf, isNeg, baseline, price);
+  renderChart(useQty, price, devPrice, cogs, devCogs, tier);
+}
+
+// ── Rec box ───────────────────────────────────────────────────
+function renderRec(cMP, dMP, tMP, cmu, qty, tier, reqQty, isInf, isNeg, baseline, price) {
+  const el = document.getElementById('rec');
+  let cls='good', msg='';
+  if (isInf) {
+    cls='danger';
+    msg=`⛔ <strong>Cartridge price at or below COGS.</strong> Cart. profit is impossible — raise the cartridge price above COGS to unlock the required-quantity calculation.`;
+  } else if (isNeg) {
+    cls='good';
+    msg=`✅ <strong>Device margin alone exceeds the ${tier.name} baseline (${fmt(Math.round(baseline))}).</strong> Zero cartridge commitment needed. Every cartridge sold is pure additional profit at ${fmt(cmu,2)}/unit.`;
+  } else if (tMP<0) {
+    cls='danger';
+    msg=`⛔ <strong>Negative total margin.</strong> Check COGS inputs — at ${reqQty?.toLocaleString()} units, total margin is ${pct(tMP)}.`;
+  } else if (tMP<0.3) {
+    cls='warn';
+    msg=`⚠️ <strong>Low blended margin (${pct(tMP)}).</strong> Profit target reached with ${reqQty?.toLocaleString()} cartridges, but margin is below 30%. Consider raising the cartridge price.`;
+  } else {
+    msg=`✅ <strong>${tier.name} deal looks healthy.</strong> At ${fmt(price,2)}/cartridge, you need <strong>${reqQty?.toLocaleString()} units/year</strong> to match the baseline profit of ${fmt(Math.round(baseline))}. Blended margin: ${pct(tMP)}.`;
+  }
+  el.className = 'rec-box ' + cls;
+  el.innerHTML = msg;
+}
+
+// ── 5-Year Chart: Standard vs Adjusted (same qty) ────────────
+function renderChart(useQty, price, devPrice, cogs, devCogs, tier) {
+  const YEARS = 5;
+  const labels = [], stdData = [], adjData = [];
+
+  // Both lines use the same qty (useQty)
+  const stdDevM  = tier.devPrice - devCogs;       // standard device margin (tier fixed price)
+  const stdCartM = (tier.cartPrice - cogs) * useQty; // standard cart margin × same qty
+  const adjDevM  = devPrice - devCogs;            // adjusted device margin
+  const adjCartM = (price - cogs) * useQty;       // adjusted cart margin × same qty
+
+  let cumStd = 0, cumAdj = 0;
+  for (let y = 1; y <= YEARS; y++) {
+    labels.push('Year ' + y);
+    cumStd += (y === 1 ? stdDevM : 0) + stdCartM;
+    cumAdj += (y === 1 ? adjDevM : 0) + adjCartM;
+    stdData.push(Math.round(cumStd));
+    adjData.push(Math.round(cumAdj));
+  }
+
+  const ctx = document.getElementById('chart').getContext('2d');
+  if (chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets: [
+      {
+        label: `Standard (dev ${fmt(tier.devPrice)} / cart ${fmt(tier.cartPrice,2)})`,
+        data: stdData,
+        borderColor: '#1A3A5C',
+        backgroundColor: 'rgba(26,58,92,0.07)',
+        fill: true,
+        tension: 0.3,
+        pointRadius: 5,
+        pointBackgroundColor: '#1A3A5C',
+        borderWidth: 2.5,
+      },
+      {
+        label: 'Adjusted (current prices)',
+        data: adjData,
+        borderColor: '#1D9E75',
+        backgroundColor: 'rgba(29,158,117,0.07)',
+        fill: true,
+        tension: 0.3,
+        pointRadius: 5,
+        pointBackgroundColor: '#1D9E75',
+        borderWidth: 2.5,
+      },
+    ]},
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: c => {
+              if (c.raw === null) return null;
+              const v = c.raw;
+              return c.dataset.label + ': ' + (v<0?'-$':'$') + Math.abs(v).toLocaleString('en-US');
+            }
+          }
+        }
+      },
+      scales: {
+        y: {
+          ticks: {
+            callback: v => {
+              if (Math.abs(v) >= 1000000) return '$'+(v/1e6).toFixed(1)+'M';
+              if (Math.abs(v) >= 1000)    return '$'+(v/1000).toFixed(0)+'K';
+              return '$'+v;
+            },
+            font: { size: 11 }
+          },
+          grid: { color: '#f1f5f9' }
+        },
+        x: { ticks: { font: { size: 11 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+// ── Standard vs Custom comparison ────────────────────────────
+function renderComparison(tier, price, devPrice, cogs, devCogs, reqQty) {
+  const el = document.getElementById('cmp-table');
+
+  // Standard scenario — tier default prices, standard 200 qty
+  const stdDev     = tier.devPrice;
+  const stdCart    = tier.cartPrice;
+  const stdQty     = tier.stdQty;
+  const stdDevM    = stdDev - devCogs;
+  const stdCartM   = (stdCart - cogs) * stdQty;
+  const stdRevTot  = stdDev + stdCart * stdQty;
+  const stdCostTot = devCogs + cogs * stdQty;
+  const stdProfit  = stdRevTot - stdCostTot;
+  const stdMarginP = stdRevTot > 0 ? stdProfit / stdRevTot : 0;
+  const stdCartMP  = stdCart > 0 ? (stdCart-cogs)/stdCart : 0;
+  const stdDevMP   = stdDev  > 0 ? stdDevM/stdDev : 0;
+
+  // Custom scenario — adjusted prices, required qty
+  const cstDev     = devPrice;
+  const cstCart    = price;
+  const cstQty     = reqQty;
+  const cstDevM    = cstDev - devCogs;
+  const cstCartM   = (cstCart - cogs) * cstQty;
+  const cstRevTot  = cstDev + cstCart * cstQty;
+  const cstCostTot = devCogs + cogs * cstQty;
+  const cstProfit  = cstRevTot - cstCostTot;
+  const cstMarginP = cstRevTot > 0 ? cstProfit / cstRevTot : 0;
+  const cstCartMP  = cstCart > 0 ? (cstCart-cogs)/cstCart : 0;
+  const cstDevMP   = cstDev  > 0 ? cstDevM/cstDev : 0;
+
+  function diff(cust, std, isDollar=true) {
+    const d = cust - std;
+    if (Math.abs(d) < 0.005) return '<span class="diff-neu">—</span>';
+    const sign = d > 0 ? '+' : '';
+    const val  = isDollar ? sign+fmt(d) : sign+(d*100).toFixed(1)+'%';
+    return `<span class="${d>0?'diff-pos':'diff-neg'}">${val}</span>`;
+  }
+
+  const rows = [
+    { section: '💰 Revenue' },
+    { label:'Device selling price',    std:fmt(stdDev),         cust:fmt(cstDev),         d:diff(cstDev,stdDev) },
+    { label:'Cartridge price / unit',  std:fmt(stdCart,2),      cust:fmt(cstCart,2),      d:diff(cstCart,stdCart) },
+    { label:'Quantity / year',         std:stdQty.toLocaleString(), cust:cstQty.toLocaleString(),
+      d:(()=>{ const dv=cstQty-stdQty; return dv===0?'<span class="diff-neu">—</span>':`<span class="${dv>0?'diff-pos':'diff-neg'}">${dv>0?'+':''}${dv.toLocaleString()}</span>`; })() },
+    { label:'Device revenue',          std:fmt(stdDev),          cust:fmt(cstDev),          d:diff(cstDev,stdDev) },
+    { label:'Cartridge revenue',       std:fmt(stdCart*stdQty),  cust:fmt(cstCart*cstQty),  d:diff(cstCart*cstQty, stdCart*stdQty) },
+    { label:'Total revenue',           std:fmt(stdRevTot),       cust:fmt(cstRevTot),       d:diff(cstRevTot,stdRevTot), bold:true },
+    { section: '📊 Margin' },
+    { label:'Device margin ($)',        std:fmt(stdDevM),         cust:fmt(cstDevM),         d:diff(cstDevM,stdDevM) },
+    { label:'Device margin (%)',        std:pct(stdDevMP),        cust:pct(cstDevMP),        d:diff(cstDevMP,stdDevMP,false) },
+    { label:'Cart. margin / unit ($)',  std:fmt(stdCart-cogs,2),  cust:fmt(cstCart-cogs,2),  d:diff(cstCart-cogs,stdCart-cogs) },
+    { label:'Cart. margin / unit (%)',  std:pct(stdCartMP),       cust:pct(cstCartMP),       d:diff(cstCartMP,stdCartMP,false) },
+    { label:'Cartridge profit total',   std:fmt(stdCartM),        cust:fmt(cstCartM),        d:diff(cstCartM,stdCartM) },
+    { label:'Total profit',             std:fmt(stdProfit),       cust:fmt(cstProfit),       d:diff(cstProfit,stdProfit), bold:true, totalRow:true },
+    { label:'Blended margin %',         std:pct(stdMarginP),      cust:pct(cstMarginP),      d:diff(cstMarginP,stdMarginP,false), bold:true, totalRow:true },
+  ];
+
+  let html = `<table class="cmp-table">
+    <tr>
+      <th style="width:38%"></th>
+      <th class="head-std"  style="width:20%">Standard<br><span style="font-size:10px;opacity:0.7;">${tier.name} default</span></th>
+      <th class="head-cust" style="width:20%">Custom<br><span style="font-size:10px;opacity:0.7;">your prices</span></th>
+      <th class="head-diff" style="width:22%">Difference</th>
+    </tr>`;
+
+  rows.forEach(r => {
+    if (r.section) {
+      html += `<tr class="cmp-section"><td colspan="4">${r.section}</td></tr>`;
+    } else {
+      const tdStyle = r.bold ? 'font-weight:700;' : '';
+      const trClass = r.totalRow ? ' class="cmp-total"' : '';
+      html += `<tr${trClass}>
+        <td>${r.label}</td>
+        <td class="col-std"  style="${tdStyle}">${r.std}</td>
+        <td class="col-cust" style="${tdStyle}">${r.cust}</td>
+        <td>${r.d}</td>
+      </tr>`;
+    }
+  });
+  html += '</table>';
+
+  // Bar charts
+  const maxRev = Math.max(stdRevTot, cstRevTot) || 1;
+  const maxPro = Math.max(Math.abs(stdProfit), Math.abs(cstProfit)) || 1;
+  html += `<div class="cmp-bar-wrap">
+    <div>
+      <div class="cmp-bar-title">Total Revenue</div>
+      <div class="bar-group">
+        <div class="bar-name">Standard (${tier.name}) <strong>${fmt(stdRevTot)}</strong></div>
+        <div class="bar-track"><div class="bar-fill bar-std"  style="width:${(stdRevTot/maxRev*100).toFixed(1)}%"></div></div>
+      </div>
+      <div class="bar-group">
+        <div class="bar-name">Custom <strong>${fmt(cstRevTot)}</strong></div>
+        <div class="bar-track"><div class="bar-fill bar-cust" style="width:${(cstRevTot/maxRev*100).toFixed(1)}%"></div></div>
+      </div>
+    </div>
+    <div>
+      <div class="cmp-bar-title">Total Profit</div>
+      <div class="bar-group">
+        <div class="bar-name">Standard (${tier.name}) <strong>${fmt(stdProfit)}</strong></div>
+        <div class="bar-track"><div class="bar-fill bar-std"  style="width:${(Math.abs(stdProfit)/maxPro*100).toFixed(1)}%"></div></div>
+      </div>
+      <div class="bar-group">
+        <div class="bar-name">Custom <strong>${fmt(cstProfit)}</strong></div>
+        <div class="bar-track"><div class="bar-fill bar-cust" style="width:${(Math.abs(cstProfit)/maxPro*100).toFixed(1)}%"></div></div>
+      </div>
+    </div>
+  </div>`;
+
+  el.innerHTML = html;
+}
+
+// ── Events ───────────────────────────────────────────────────
+document.getElementById('price').addEventListener('input', () => {
+  document.getElementById('price-out').textContent = '$'+parseFloat(document.getElementById('price').value).toFixed(2);
+  buildTierGrid(); update();
+});
+document.getElementById('dev-price').addEventListener('input', () => {
+  document.getElementById('dev-price-out').textContent = '$'+parseFloat(document.getElementById('dev-price').value).toLocaleString('en-US');
+  buildTierGrid(); update();
+});
+['cogs','dev-cogs'].forEach(id =>
+  document.getElementById(id).addEventListener('input', () => { buildTierGrid(); update(); })
+);
+
+// ── Init ─────────────────────────────────────────────────────
+const t1 = TIERS[0];
+document.getElementById('price').value               = t1.cartPrice;
+document.getElementById('dev-price').value           = t1.devPrice;
+document.getElementById('price-out').textContent     = '$'+t1.cartPrice.toFixed(2);
+document.getElementById('dev-price-out').textContent = '$'+t1.devPrice.toLocaleString('en-US');
+buildTierGrid();
+update();
+</script>
+</body>
+</html>
